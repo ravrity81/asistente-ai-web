@@ -1025,12 +1025,15 @@
       try {
         if (user && user.email) {
           localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-        } else {
-          localStorage.removeItem(AUTH_STORAGE_KEY);
         }
       } catch (e) {
         console.warn("No se pudo guardar sesión:", e);
       }
+      syncAccessGate();
+    }
+
+    function clearActiveSession() {
+      currentUser = null;
       syncAccessGate();
     }
 
@@ -1248,12 +1251,12 @@
       return "Respuesta vacía recibida desde n8n.";
     }
 
-    async function sendAuthEvent({ mode, name, email, password }) {
+    async function sendAuthEvent({ mode, name, email, password, resolvedName }) {
       const session = getActiveSession();
       const payload = {
         evento: mode === "register" ? "registro" : "inicio_sesion",
         tipo: mode === "register" ? "registro" : "login",
-        nombre: name || "",
+        nombre: resolvedName,
         email,
         password,
         sessionId: session.id,
@@ -1381,16 +1384,22 @@
         return;
       }
 
+      const savedUser = loadCurrentUser();
+      const resolvedName =
+        name ||
+        (savedUser && savedUser.email === email && savedUser.name ? savedUser.name : "") ||
+        email.split("@")[0];
+
       isAuthSubmitting = true;
       authSubmitBtn.disabled = true;
       authSubmitBtn.textContent = authMode === "register" ? "Registrando..." : "Entrando...";
       clearAuthFeedback();
 
       try {
-        await sendAuthEvent({ mode: authMode, name, email, password });
+        await sendAuthEvent({ mode: authMode, name, email, password, resolvedName });
         authPasswordInput.value = "";
         saveCurrentUser({
-          name: name || (currentUser && currentUser.email === email ? currentUser.name : ""),
+          name: resolvedName,
           email,
           lastEvent: authMode === "register" ? "registro" : "inicio_sesion",
           updatedAt: new Date().toISOString()
@@ -1409,7 +1418,7 @@
 
     logoutBtn.addEventListener("click", () => {
       if (isSending) return;
-      saveCurrentUser(null);
+      clearActiveSession();
       authPasswordInput.value = "";
       clearAuthFeedback();
       setAuthMode("login");
