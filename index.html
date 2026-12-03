@@ -910,8 +910,8 @@
   <script>
     // URL de producción del Webhook de chat en Railway
     const WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/33cdcf55-43f9-47e9-af4e-906e097fc46f";
-    // Pega aquí la Production URL exacta del nodo "Inicio de sesion o registro" en n8n
-    const AUTH_WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/inicio-sesion-registro";
+    // URL de producción del Webhook de registro / inicio de sesión en Railway
+    const AUTH_WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/auth-google";
 
     const STORAGE_KEY = "n8n_gemini_chat_sessions_v1";
     const AUTH_STORAGE_KEY = "n8n_web_auth_user_v1";
@@ -1397,7 +1397,7 @@
         });
       } catch (err) {
         showAuthFeedback(
-          `No se pudo enviar la notificación a n8n (${err.message}). Revisa AUTH_WEBHOOK_URL o que el workflow esté activo en Railway.`,
+          `No se pudo enviar la notificación a n8n (${err.message}). Revisa que el nodo webhook tenga path "auth-google", Allowed Origins (CORS) en "*" y el flujo esté publicado en Railway.`,
           "err"
         );
         authSubmitBtn.textContent = authMode === "register" ? "Registrarse y entrar" : "Iniciar sesión y entrar";
