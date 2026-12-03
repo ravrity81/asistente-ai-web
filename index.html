@@ -42,7 +42,7 @@
       overflow: hidden;
     }
 
-    /* Pantalla inicial obligatoria de acceso antes del chat */
+    /* Pantalla inicial obligatoria antes de entrar al chat */
     .auth-gate {
       position: fixed;
       inset: 0;
@@ -910,7 +910,7 @@
   <script>
     // URL de producción del Webhook de chat en Railway
     const WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/33cdcf55-43f9-47e9-af4e-906e097fc46f";
-    // Ajusta el path final según la URL de tu nodo "Inicio de sesion o registro" en n8n
+    // Pega aquí la Production URL exacta del nodo "Inicio de sesion o registro" en n8n
     const AUTH_WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/inicio-sesion-registro";
 
     const STORAGE_KEY = "n8n_gemini_chat_sessions_v1";
