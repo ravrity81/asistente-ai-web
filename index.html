@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#131314" />
-  <title>Asistente AI — Web &amp; Telegram</title>
+  <title>Asistente AI — Acceso &amp; Chat</title>
   <style>
     :root {
       --bg-main: #131314;
@@ -40,6 +40,189 @@
       color: var(--text-primary);
       display: flex;
       overflow: hidden;
+    }
+
+    /* Pantalla inicial obligatoria de acceso antes del chat */
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: var(--bg-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .auth-gate.hidden {
+      display: none;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-color);
+      border-radius: 22px;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .auth-brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #8ab4f8, #c58af9);
+    }
+
+    .auth-card h1 {
+      font-size: 1.35rem;
+      line-height: 1.25;
+      color: var(--text-primary);
+    }
+
+    .auth-subtitle {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background-color: var(--bg-main);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+    }
+
+    .auth-tab {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .auth-tab.active {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-group label {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .field-group input {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: 11px;
+      padding: 11px 13px;
+      color: var(--text-primary);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field-group input:focus {
+      border-color: var(--accent);
+    }
+
+    .auth-submit-btn {
+      margin-top: 4px;
+      background-color: var(--accent);
+      color: #0b1320;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      min-height: 44px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .auth-submit-btn:hover:not(:disabled) {
+      background-color: var(--accent-strong);
+    }
+
+    .auth-submit-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .auth-feedback {
+      font-size: 0.83rem;
+      line-height: 1.45;
+      padding: 10px 12px;
+      border-radius: 11px;
+      display: none;
+    }
+
+    .auth-feedback.visible {
+      display: block;
+    }
+
+    .auth-feedback.ok {
+      background-color: rgba(129, 201, 149, 0.14);
+      border: 1px solid rgba(129, 201, 149, 0.45);
+      color: var(--ok);
+    }
+
+    .auth-feedback.err {
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .auth-footer-note {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* Contenedor de la app de chat (oculto hasta iniciar sesión/registrarse) */
+    .app-shell {
+      display: flex;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .app-shell.locked {
+      display: none;
     }
 
     /* Fondo oscuro al abrir menú en móvil */
@@ -174,6 +357,18 @@
       color: var(--text-secondary);
     }
 
+    .user-chip {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .endpoint-pill {
       background-color: var(--bg-main);
       border: 1px solid var(--border-color);
@@ -231,7 +426,7 @@
       border-radius: 8px;
       padding: 7px 11px;
       min-height: 36px;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       cursor: pointer;
       flex-shrink: 0;
       transition: background-color 0.15s ease;
@@ -239,25 +434,6 @@
 
     .icon-btn:hover {
       background-color: var(--bg-surface);
-    }
-
-    .auth-btn {
-      background-color: var(--bg-surface);
-      color: var(--accent);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 7px 12px;
-      min-height: 36px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .auth-btn:hover {
-      background-color: var(--bg-hover);
-      border-color: var(--accent);
     }
 
     .header-title {
@@ -560,170 +736,6 @@
       text-align: center;
     }
 
-    /* Modal de Registro e Inicio de Sesión */
-    .auth-modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background-color: rgba(0, 0, 0, 0.72);
-      z-index: 40;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .auth-modal-backdrop.open {
-      display: flex;
-    }
-
-    .auth-modal {
-      width: 100%;
-      max-width: 420px;
-      background-color: var(--bg-sidebar);
-      border: 1px solid var(--border-color);
-      border-radius: 18px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .auth-modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .auth-modal-header h3 {
-      font-size: 1.05rem;
-      font-weight: 600;
-    }
-
-    .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      background-color: var(--bg-main);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border-color);
-    }
-
-    .auth-tab {
-      background: transparent;
-      color: var(--text-secondary);
-      border: none;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .auth-tab.active {
-      background-color: var(--bg-surface);
-      color: var(--text-primary);
-    }
-
-    .auth-form {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .field-group label {
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-    }
-
-    .field-group input {
-      background-color: var(--bg-main);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 10px 12px;
-      color: var(--text-primary);
-      font-size: 15px;
-      outline: none;
-    }
-
-    .field-group input:focus {
-      border-color: var(--accent);
-    }
-
-    .auth-submit-btn {
-      background-color: var(--accent);
-      color: #0b1320;
-      border: none;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .auth-submit-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .auth-feedback {
-      font-size: 0.82rem;
-      line-height: 1.4;
-      padding: 10px 12px;
-      border-radius: 10px;
-      display: none;
-    }
-
-    .auth-feedback.visible {
-      display: block;
-    }
-
-    .auth-feedback.ok {
-      background-color: rgba(129, 201, 149, 0.14);
-      border: 1px solid rgba(129, 201, 149, 0.45);
-      color: var(--ok);
-    }
-
-    .auth-feedback.err {
-      background-color: var(--danger-bg);
-      border: 1px solid var(--danger-border);
-      color: var(--danger-text);
-    }
-
-    .current-user-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background-color: var(--bg-main);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-    }
-
-    .current-user-banner.visible {
-      display: flex;
-    }
-
-    .logout-link-btn {
-      background: transparent;
-      border: 1px solid var(--border-color);
-      color: var(--text-primary);
-      border-radius: 7px;
-      padding: 4px 8px;
-      font-size: 0.76rem;
-      cursor: pointer;
-    }
-
     @media (max-width: 768px) {
       aside {
         position: fixed;
@@ -780,93 +792,37 @@
   </style>
 </head>
 <body>
-  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
-
-  <aside id="sidebar">
-    <div class="sidebar-top">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <span>Agente n8n</span>
-      </div>
-      <button id="clear-history-btn" class="icon-btn" type="button" title="Borrar historial local">Limpiar</button>
-    </div>
-
-    <button id="new-chat-btn" class="new-chat-btn" type="button">
-      <span>+</span>
-      <span>Nuevo chat</span>
-    </button>
-
-    <div class="section-label">Conversaciones</div>
-    <div id="sessions-list" class="sessions-list"></div>
-
-    <div class="sidebar-footer">
-      <div>Canal activo: <strong>Web POST → n8n</strong></div>
-      <div id="endpoint-display" class="endpoint-pill"></div>
-    </div>
-  </aside>
-
-  <div class="main-area">
-    <header>
-      <div class="header-left">
-        <button id="toggle-sidebar-btn" class="icon-btn" type="button" aria-label="Menú">☰</button>
-        <div id="current-chat-title" class="header-title">Ventana de inicio</div>
-      </div>
-      <div class="header-right">
-        <button id="open-auth-btn" class="auth-btn" type="button">Cuenta / Acceso</button>
-        <div class="status-badge">
-          <span class="status-dot"></span>
-          <span id="connection-status">Listo</span>
-        </div>
-      </div>
-    </header>
-
-    <main id="chat-container">
-      <div id="chat-inner" class="chat-inner"></div>
-    </main>
-
-    <div class="composer-wrap">
-      <form id="chat-form" class="composer">
-        <textarea
-          id="prompt-input"
-          rows="1"
-          placeholder="Escribe tu mensaje..."
-          required
-        ></textarea>
-        <button id="send-btn" type="submit">Enviar</button>
-      </form>
-      <div class="composer-hint">
-        Toca Enviar o Enter · Conectado a tu flujo dual (Web + Telegram)
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal de Registro e Inicio de Sesión -->
-  <div id="auth-modal-backdrop" class="auth-modal-backdrop" aria-hidden="true">
-    <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-      <div class="auth-modal-header">
-        <h3 id="auth-modal-title">Acceso de usuario</h3>
-        <button id="close-auth-btn" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+  <!-- Pantalla inicial obligatoria antes de entrar al chat -->
+  <section id="auth-gate" class="auth-gate" aria-label="Registro e inicio de sesión">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-brand-dot"></span>
+        <span>Portal de acceso · Agente n8n</span>
       </div>
 
-      <div id="current-user-banner" class="current-user-banner">
-        <span id="current-user-text"></span>
-        <button id="logout-btn" class="logout-link-btn" type="button">Salir</button>
+      <h1 id="auth-heading">Inicia sesión para entrar al chat</h1>
+      <p id="auth-subtext" class="auth-subtitle">
+        Cada inicio de sesión o registro envía una notificación automática a tu flujo en n8n.
+      </p>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button" role="tab" aria-selected="true">
+          Iniciar sesión
+        </button>
+        <button id="tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">
+          Registrarse
+        </button>
       </div>
 
-      <div class="auth-tabs">
-        <button id="tab-login" class="auth-tab active" type="button">Iniciar sesión</button>
-        <button id="tab-register" class="auth-tab" type="button">Registrarse</button>
-      </div>
-
-      <form id="auth-form" class="auth-form">
+      <form id="auth-form" class="auth-form" novalidate>
         <div id="name-field-group" class="field-group" style="display: none;">
           <label for="auth-name">Nombre</label>
-          <input id="auth-name" type="text" placeholder="Tu nombre completo" autocomplete="name" />
+          <input id="auth-name" type="text" placeholder="Tu nombre" autocomplete="name" />
         </div>
 
         <div class="field-group">
           <label for="auth-email">Correo electrónico</label>
-          <input id="auth-email" type="email" placeholder="usuario@ejemplo.com" required autocomplete="email" />
+          <input id="auth-email" type="email" placeholder="correo@ejemplo.com" required autocomplete="email" />
         </div>
 
         <div class="field-group">
@@ -874,22 +830,110 @@
           <input id="auth-password" type="password" placeholder="••••••••" required autocomplete="current-password" />
         </div>
 
-        <button id="auth-submit-btn" class="auth-submit-btn" type="submit">Iniciar sesión</button>
+        <button id="auth-submit-btn" class="auth-submit-btn" type="submit">
+          Iniciar sesión y entrar
+        </button>
       </form>
 
       <div id="auth-feedback" class="auth-feedback"></div>
+
+      <div class="auth-footer-note">
+        Destino de alerta: <strong>ricardoarmas1616@gmail.com</strong> vía n8n
+      </div>
+    </div>
+  </section>
+
+  <!-- Aplicación principal del chat -->
+  <div id="app-shell" class="app-shell locked">
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <aside id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>Agente n8n</span>
+        </div>
+        <button id="clear-history-btn" class="icon-btn" type="button" title="Borrar historial local">Limpiar</button>
+      </div>
+
+      <button id="new-chat-btn" class="new-chat-btn" type="button">
+        <span>+</span>
+        <span>Nuevo chat</span>
+      </button>
+
+      <div class="section-label">Conversaciones</div>
+      <div id="sessions-list" class="sessions-list"></div>
+
+      <div class="sidebar-footer">
+        <div id="sidebar-user-chip" class="user-chip">Sin sesión</div>
+        <div>Canal activo: <strong>Web POST → n8n</strong></div>
+        <div id="endpoint-display" class="endpoint-pill"></div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header>
+        <div class="header-left">
+          <button id="toggle-sidebar-btn" class="icon-btn" type="button" aria-label="Menú">☰</button>
+          <div id="current-chat-title" class="header-title">Ventana de inicio</div>
+        </div>
+        <div class="header-right">
+          <button id="logout-btn" class="icon-btn" type="button">Cerrar sesión</button>
+          <div class="status-badge">
+            <span class="status-dot"></span>
+            <span id="connection-status">Listo</span>
+          </div>
+        </div>
+      </header>
+
+      <main id="chat-container">
+        <div id="chat-inner" class="chat-inner"></div>
+      </main>
+
+      <div class="composer-wrap">
+        <form id="chat-form" class="composer">
+          <textarea
+            id="prompt-input"
+            rows="1"
+            placeholder="Escribe tu mensaje..."
+            required
+          ></textarea>
+          <button id="send-btn" type="submit">Enviar</button>
+        </form>
+        <div class="composer-hint">
+          Toca Enviar o Enter · Conectado a tu flujo dual (Web + Telegram)
+        </div>
+      </div>
     </div>
   </div>
 
   <script>
     // URL de producción del Webhook de chat en Railway
     const WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/33cdcf55-43f9-47e9-af4e-906e097fc46f";
-    // Cambia el path final por el Path exacto configurado en tu nodo "Inicio de sesion o registro"
+    // Ajusta el path final según la URL de tu nodo "Inicio de sesion o registro" en n8n
     const AUTH_WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/inicio-sesion-registro";
 
     const STORAGE_KEY = "n8n_gemini_chat_sessions_v1";
     const AUTH_STORAGE_KEY = "n8n_web_auth_user_v1";
 
+    // Elementos de acceso inicial
+    const authGateEl = document.getElementById("auth-gate");
+    const appShellEl = document.getElementById("app-shell");
+    const authHeadingEl = document.getElementById("auth-heading");
+    const authSubtextEl = document.getElementById("auth-subtext");
+    const tabLoginBtn = document.getElementById("tab-login");
+    const tabRegisterBtn = document.getElementById("tab-register");
+    const authFormEl = document.getElementById("auth-form");
+    const nameFieldGroupEl = document.getElementById("name-field-group");
+    const authNameInput = document.getElementById("auth-name");
+    const authEmailInput = document.getElementById("auth-email");
+    const authPasswordInput = document.getElementById("auth-password");
+    const authSubmitBtn = document.getElementById("auth-submit-btn");
+    const authFeedbackEl = document.getElementById("auth-feedback");
+    const logoutBtn = document.getElementById("logout-btn");
+    const sidebarUserChipEl = document.getElementById("sidebar-user-chip");
+
+    // Elementos del chat
     const sidebar = document.getElementById("sidebar");
     const sidebarBackdrop = document.getElementById("sidebar-backdrop");
     const toggleSidebarBtn = document.getElementById("toggle-sidebar-btn");
@@ -904,23 +948,6 @@
     const chatForm = document.getElementById("chat-form");
     const promptInput = document.getElementById("prompt-input");
     const sendBtn = document.getElementById("send-btn");
-
-    // Elementos de cuenta / modal
-    const openAuthBtn = document.getElementById("open-auth-btn");
-    const authModalBackdrop = document.getElementById("auth-modal-backdrop");
-    const closeAuthBtn = document.getElementById("close-auth-btn");
-    const tabLogin = document.getElementById("tab-login");
-    const tabRegister = document.getElementById("tab-register");
-    const authForm = document.getElementById("auth-form");
-    const nameFieldGroup = document.getElementById("name-field-group");
-    const authNameInput = document.getElementById("auth-name");
-    const authEmailInput = document.getElementById("auth-email");
-    const authPasswordInput = document.getElementById("auth-password");
-    const authSubmitBtn = document.getElementById("auth-submit-btn");
-    const authFeedbackEl = document.getElementById("auth-feedback");
-    const currentUserBanner = document.getElementById("current-user-banner");
-    const currentUserText = document.getElementById("current-user-text");
-    const logoutBtn = document.getElementById("logout-btn");
 
     endpointDisplayEl.textContent = WEBHOOK_URL;
     endpointDisplayEl.title = WEBHOOK_URL;
@@ -986,7 +1013,8 @@
     function loadCurrentUser() {
       try {
         const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && parsed.email ? parsed : null;
       } catch {
         return null;
       }
@@ -995,38 +1023,63 @@
     function saveCurrentUser(user) {
       currentUser = user;
       try {
-        if (user) {
+        if (user && user.email) {
           localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
         } else {
           localStorage.removeItem(AUTH_STORAGE_KEY);
         }
       } catch (e) {
-        console.warn("No se pudo guardar usuario:", e);
+        console.warn("No se pudo guardar sesión:", e);
       }
-      renderAuthUI();
+      syncAccessGate();
     }
 
-    function renderAuthUI() {
-      if (currentUser && currentUser.email) {
-        openAuthBtn.textContent = currentUser.email;
-        currentUserText.textContent = `Sesión: ${currentUser.name ? currentUser.name + " · " : ""}${currentUser.email}`;
-        currentUserBanner.classList.add("visible");
+    function syncAccessGate() {
+      const authenticated = Boolean(currentUser && currentUser.email);
+      authGateEl.classList.toggle("hidden", authenticated);
+      appShellEl.classList.toggle("locked", !authenticated);
+
+      if (authenticated) {
+        sidebarUserChipEl.textContent = currentUser.name
+          ? `${currentUser.name} (${currentUser.email})`
+          : currentUser.email;
+        sidebarUserChipEl.title = sidebarUserChipEl.textContent;
+        renderAll();
+        if (isMobileView()) {
+          setSidebarCollapsed(true);
+        } else {
+          promptInput.focus();
+        }
       } else {
-        openAuthBtn.textContent = "Cuenta / Acceso";
-        currentUserText.textContent = "";
-        currentUserBanner.classList.remove("visible");
+        sidebarUserChipEl.textContent = "Sin sesión";
+        if (authMode === "login" && authEmailInput && !authEmailInput.value) {
+          authEmailInput.focus();
+        }
       }
     }
 
     function setAuthMode(mode) {
       authMode = mode;
       const isRegister = mode === "register";
-      tabLogin.classList.toggle("active", !isRegister);
-      tabRegister.classList.toggle("active", isRegister);
-      nameFieldGroup.style.display = isRegister ? "flex" : "none";
+
+      tabLoginBtn.classList.toggle("active", !isRegister);
+      tabLoginBtn.setAttribute("aria-selected", String(!isRegister));
+
+      tabRegisterBtn.classList.toggle("active", isRegister);
+      tabRegisterBtn.setAttribute("aria-selected", String(isRegister));
+
+      nameFieldGroupEl.style.display = isRegister ? "flex" : "none";
       authNameInput.required = isRegister;
       authPasswordInput.autocomplete = isRegister ? "new-password" : "current-password";
-      authSubmitBtn.textContent = isRegister ? "Crear cuenta y notificar" : "Iniciar sesión y notificar";
+
+      authHeadingEl.textContent = isRegister
+        ? "Crea tu cuenta para entrar al chat"
+        : "Inicia sesión para entrar al chat";
+      authSubtextEl.textContent = isRegister
+        ? "Completa tus datos para registrar tu acceso y enviar la alerta a n8n."
+        : "Ingresa tu correo y contraseña para acceder y enviar la alerta a n8n.";
+      authSubmitBtn.textContent = isRegister ? "Registrarse y entrar" : "Iniciar sesión y entrar";
+
       clearAuthFeedback();
     }
 
@@ -1038,21 +1091,6 @@
     function clearAuthFeedback() {
       authFeedbackEl.textContent = "";
       authFeedbackEl.className = "auth-feedback";
-    }
-
-    function openAuthModal(mode = "login") {
-      setAuthMode(mode);
-      authModalBackdrop.classList.add("open");
-      authModalBackdrop.setAttribute("aria-hidden", "false");
-      if (currentUser && currentUser.email && !authEmailInput.value) {
-        authEmailInput.value = currentUser.email;
-      }
-      setTimeout(() => authEmailInput.focus(), 50);
-    }
-
-    function closeAuthModal() {
-      authModalBackdrop.classList.remove("open");
-      authModalBackdrop.setAttribute("aria-hidden", "true");
     }
 
     function getActiveSession() {
@@ -1111,12 +1149,16 @@
     }
 
     function renderWelcomeCard() {
+      const saludo = currentUser && currentUser.name
+        ? `Bienvenido ${currentUser.name}, ¿cómo podemos ayudarte hoy?`
+        : "Bienvenido querido usuario, ¿cómo podemos ayudarte hoy?";
+
       const card = document.createElement("div");
       card.className = "welcome-card";
       card.innerHTML = `
-        <span class="welcome-badge">Inicio</span>
-        <h2>Bienvenido querido usuario, como podemos ayudarte hoy?</h2>
-        <p>Escribe tu consulta abajo, prueba tu registro o inicio de sesión desde <strong>Cuenta / Acceso</strong> para notificar a n8n, o elige una opción rápida.</p>
+        <span class="welcome-badge">Sesión iniciada</span>
+        <h2>${escapeHtml(saludo)}</h2>
+        <p>Escribe tu consulta abajo o elige una opción rápida para empezar. Tus mensajes se envían por <strong>POST</strong> hacia tu flujo en n8n con memoria de sesión independiente de Telegram.</p>
         <div class="quick-prompts">
           <button type="button" class="quick-btn" data-prompt="Hola, ¿qué herramientas tienes disponibles y cómo puedes ayudarme hoy?">Probar conexión</button>
           <button type="button" class="quick-btn" data-prompt="Calcula 15% de 2450 y dime el total sumado.">Probar calculadora</button>
@@ -1170,7 +1212,6 @@
     function renderAll() {
       renderSessions();
       renderMessages();
-      renderAuthUI();
     }
 
     function showTypingIndicator() {
@@ -1323,31 +1364,11 @@
       }
     }
 
-    // Eventos del modal de cuenta
-    openAuthBtn.addEventListener("click", () => {
-      openAuthModal(currentUser ? "login" : authMode);
-    });
+    // Eventos del formulario de registro / inicio de sesión
+    tabLoginBtn.addEventListener("click", () => setAuthMode("login"));
+    tabRegisterBtn.addEventListener("click", () => setAuthMode("register"));
 
-    closeAuthBtn.addEventListener("click", closeAuthModal);
-
-    authModalBackdrop.addEventListener("click", (e) => {
-      if (e.target === authModalBackdrop) {
-        closeAuthModal();
-      }
-    });
-
-    tabLogin.addEventListener("click", () => setAuthMode("login"));
-    tabRegister.addEventListener("click", () => setAuthMode("register"));
-
-    logoutBtn.addEventListener("click", () => {
-      saveCurrentUser(null);
-      authEmailInput.value = "";
-      authPasswordInput.value = "";
-      authNameInput.value = "";
-      showAuthFeedback("Sesión cerrada en el navegador.", "ok");
-    });
-
-    authForm.addEventListener("submit", async (e) => {
+    authFormEl.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (isAuthSubmitting) return;
 
@@ -1362,35 +1383,39 @@
 
       isAuthSubmitting = true;
       authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = authMode === "register" ? "Registrando..." : "Entrando...";
       clearAuthFeedback();
 
       try {
         await sendAuthEvent({ mode: authMode, name, email, password });
+        authPasswordInput.value = "";
         saveCurrentUser({
           name: name || (currentUser && currentUser.email === email ? currentUser.name : ""),
           email,
           lastEvent: authMode === "register" ? "registro" : "inicio_sesion",
           updatedAt: new Date().toISOString()
         });
-        authPasswordInput.value = "";
-        showAuthFeedback(
-          authMode === "register"
-            ? `Registro enviado a n8n para ${email}.`
-            : `Inicio de sesión enviado a n8n para ${email}.`,
-          "ok"
-        );
       } catch (err) {
         showAuthFeedback(
-          `Error al enviar a n8n: ${err.message}. Verifica AUTH_WEBHOOK_URL y que el flujo esté activo.`,
+          `No se pudo enviar la notificación a n8n (${err.message}). Revisa AUTH_WEBHOOK_URL o que el workflow esté activo en Railway.`,
           "err"
         );
+        authSubmitBtn.textContent = authMode === "register" ? "Registrarse y entrar" : "Iniciar sesión y entrar";
       } finally {
         isAuthSubmitting = false;
         authSubmitBtn.disabled = false;
       }
     });
 
-    // Eventos de interfaz
+    logoutBtn.addEventListener("click", () => {
+      if (isSending) return;
+      saveCurrentUser(null);
+      authPasswordInput.value = "";
+      clearAuthFeedback();
+      setAuthMode("login");
+    });
+
+    // Eventos de interfaz del chat
     toggleSidebarBtn.addEventListener("click", () => {
       setSidebarCollapsed(!sidebar.classList.contains("collapsed"));
     });
@@ -1458,7 +1483,7 @@
       setSidebarCollapsed(true);
     }
 
-    renderAll();
+    syncAccessGate();
   </script>
 </body>
 </html>
