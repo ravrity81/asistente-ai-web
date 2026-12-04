@@ -24,7 +24,9 @@
       --ok: #81c995;
     }
 
-    * {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -176,29 +178,6 @@
     }
 
     .google-btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .secondary-action-btn {
-      background-color: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-color);
-      border-radius: 11px;
-      padding: 10px 14px;
-      min-height: 40px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .secondary-action-btn:hover:not(:disabled) {
-      background-color: var(--bg-hover);
-      border-color: var(--accent);
-    }
-
-    .secondary-action-btn:disabled {
       opacity: 0.55;
       cursor: not-allowed;
     }
@@ -683,6 +662,23 @@
       line-height: 1.45;
     }
 
+    .retry-btn {
+      margin-top: 8px;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--danger-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .retry-btn:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
     .typing-indicator {
       display: inline-flex;
       align-items: center;
@@ -729,6 +725,36 @@
       width: 100%;
       padding: 8px 18px calc(14px + env(safe-area-inset-bottom));
       background-color: var(--bg-main);
+    }
+
+    .effort-bar {
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto 6px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .effort-btn {
+      background-color: var(--bg-sidebar);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .effort-btn.active {
+      background-color: var(--bg-surface);
+      color: var(--accent);
+      border-color: var(--accent);
     }
 
     .composer {
@@ -856,7 +882,6 @@
   </style>
 </head>
 <body>
-  <!-- Pantalla inicial con OAuth de Google y selección/creación de hoja -->
   <section id="auth-gate" class="auth-gate" aria-label="Acceso con Google y Google Sheets">
     <div class="auth-card">
       <div class="auth-brand">
@@ -905,7 +930,6 @@
     </div>
   </section>
 
-  <!-- Aplicación principal del chat -->
   <div id="app-shell" class="app-shell locked">
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
@@ -963,6 +987,13 @@
       </main>
 
       <div class="composer-wrap">
+        <div class="effort-bar" role="group" aria-label="Nivel de esfuerzo">
+          <span>Esfuerzo:</span>
+          <button type="button" class="effort-btn" data-effort="rapido">Rápido</button>
+          <button type="button" class="effort-btn active" data-effort="normal">Normal</button>
+          <button type="button" class="effort-btn" data-effort="profundo">A fondo</button>
+        </div>
+
         <form id="chat-form" class="composer">
           <textarea
             id="prompt-input"
@@ -990,12 +1021,10 @@
     ].join(" ");
 
     const WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/33cdcf55-43f9-47e9-af4e-906e097fc46f";
-    const AUTH_WEBHOOK_URL = "https://n8n-production-6712ac90.up.railway.app/webhook/auth-google";
 
     const STORAGE_KEY = "n8n_gemini_chat_sessions_v2";
     const SHEET_PREF_KEY = "n8n_user_sheet_pref_v1";
 
-    // Estado en memoria (nunca persiste access_token en localStorage)
     let authSession = {
       accessToken: null,
       expiresAt: 0,
@@ -1006,13 +1035,14 @@
       }
     };
 
-    let sheetMode = "new"; // "new" | "existing"
+    let sheetMode = "new";
+    let responseEffort = "normal";
+    let lastFailedMessage = "";
     let isAuthSubmitting = false;
     let isSending = false;
     let tokenClient = null;
     let state = loadState();
 
-    // Elementos DOM
     const authGateEl = document.getElementById("auth-gate");
     const appShellEl = document.getElementById("app-shell");
     const tabNewSheetBtn = document.getElementById("tab-new-sheet");
@@ -1044,11 +1074,50 @@
     const chatForm = document.getElementById("chat-form");
     const promptInput = document.getElementById("prompt-input");
     const sendBtn = document.getElementById("send-btn");
+    const effortButtons = document.querySelectorAll(".effort-btn");
 
     endpointDisplayEl.textContent = WEBHOOK_URL;
     endpointDisplayEl.title = WEBHOOK_URL;
 
-    // Cargar preferencia no sensible de última hoja usada (solo ID y nombre)
+    function isMobileView() {
+      return window.innerWidth <= 768;
+    }
+
+    function createEmptySession(title = "Ventana de inicio") {
+      return {
+        id: "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        title,
+        messages: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.sessions) && parsed.sessions.length > 0) {
+            return parsed;
+          }
+        }
+      } catch {}
+      const initial = createEmptySession();
+      return {
+        sessions: [initial],
+        activeSessionId: initial.id
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function getActiveSession() {
+      return state.sessions.find((s) => s.id === state.activeSessionId) || state.sessions[0];
+    }
+
     try {
       const savedPref = JSON.parse(localStorage.getItem(SHEET_PREF_KEY) || "null");
       if (savedPref && savedPref.spreadsheetId) {
@@ -1115,6 +1184,13 @@
       newSheetGroupEl.style.display = isNew ? "flex" : "none";
       existingSheetGroupEl.style.display = isNew ? "none" : "flex";
       clearAuthFeedback();
+    }
+
+    function setEffortMode(mode) {
+      responseEffort = mode || "normal";
+      effortButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.effort === responseEffort);
+      });
     }
 
     function syncAccessGate() {
@@ -1199,246 +1275,107 @@
       );
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error?.message || "No se pudo acceder a la hoja indicada. Revisa el ID y los permisos.");
+      if (!res.ok || !data.spreadsheetId) {
+        throw new Error(data.error?.message || "No se pudo acceder a esa Google Sheet con tu cuenta.");
       }
 
       return {
-        spreadsheetId: data.spreadsheetId || cleanId,
-        title: data.properties?.title || "Hoja existente"
+        spreadsheetId: data.spreadsheetId,
+        title: data.properties?.title || "Hoja de Google Sheets"
       };
     }
 
-    async function notifyAuthToN8n(userInfo, sheetInfo) {
-      try {
-        await fetch(AUTH_WEBHOOK_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            evento: "inicio_sesion_oauth",
-            tipo: "google_oauth",
-            nombre: userInfo.name || userInfo.email?.split("@")[0] || "Usuario",
-            email: userInfo.email || "",
-            sub: userInfo.sub || "",
-            spreadsheetId: sheetInfo?.spreadsheetId || "",
-            spreadsheetTitle: sheetInfo?.title || "",
-            canal: "web",
-            timestamp: new Date().toISOString()
-          })
-        });
-      } catch (err) {
-        console.warn("Aviso auth n8n:", err);
-      }
-    }
-
-    function requestGoogleAccessToken(onTokenSuccess) {
+    function initGoogleTokenClient() {
       if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-        showAuthFeedback("Google Identity Services aún no cargó. Recarga la página e intenta de nuevo.", "err");
-        return;
+        return false;
       }
+      if (tokenClient) return true;
 
-      if (!tokenClient) {
-        tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
-          scope: GOOGLE_SCOPES,
-          callback: () => {}
-        });
-      }
+      tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: GOOGLE_SCOPES,
+        callback: async (tokenResponse) => {
+          try {
+            if (!tokenResponse || tokenResponse.error) {
+              throw new Error(tokenResponse?.error_description || tokenResponse?.error || "Autorización cancelada.");
+            }
 
-      tokenClient.callback = async (tokenResponse) => {
-        if (tokenResponse.error || !tokenResponse.access_token) {
-          isAuthSubmitting = false;
-          googleSigninBtn.disabled = false;
-          googleSigninBtn.textContent = "Continuar con Google y autorizar Sheets";
-          showAuthFeedback(
-            `Permiso cancelado o rechazado (${tokenResponse.error || "sin token"}).`,
-            "err"
-          );
-          return;
+            const accessToken = tokenResponse.access_token;
+            const expiresInSec = Number(tokenResponse.expires_in || 3600);
+            const userInfo = await fetchGoogleUserInfo(accessToken);
+
+            let resolvedSheet = null;
+            if (sheetMode === "new") {
+              showAuthFeedback("Creando tu hoja de Google Sheets...", "ok");
+              resolvedSheet = await createUserGoogleSheet(accessToken, newSheetTitleInput.value);
+            } else {
+              showAuthFeedback("Verificando acceso a tu Google Sheet...", "ok");
+              resolvedSheet = await verifyExistingGoogleSheet(accessToken, existingSheetInput.value);
+            }
+
+            authSession.accessToken = accessToken;
+            authSession.expiresAt = Date.now() + expiresInSec * 1000;
+            authSession.user = {
+              sub: userInfo.sub || "",
+              email: userInfo.email || "",
+              name: userInfo.name || "",
+              picture: userInfo.picture || ""
+            };
+            saveSheetPreference(resolvedSheet);
+
+            clearAuthFeedback();
+            syncAccessGate();
+          } catch (err) {
+            authSession.accessToken = null;
+            authSession.expiresAt = 0;
+            showAuthFeedback(err.message || "Error al conectar con Google.", "err");
+            syncAccessGate();
+          } finally {
+            isAuthSubmitting = false;
+            googleSigninBtn.disabled = false;
+          }
         }
+      });
 
-        const expiresInSec = Number(tokenResponse.expires_in || 3600);
-        authSession.accessToken = tokenResponse.access_token;
-        authSession.expiresAt = Date.now() + expiresInSec * 1000;
-
-        try {
-          await onTokenSuccess(tokenResponse.access_token);
-        } catch (err) {
-          showAuthFeedback(err.message || "Error al configurar la cuenta y la hoja.", "err");
-        } finally {
-          isAuthSubmitting = false;
-          googleSigninBtn.disabled = false;
-          googleSigninBtn.textContent = "Continuar con Google y autorizar Sheets";
-        }
-      };
-
-      tokenClient.requestAccessToken({ prompt: "consent" });
+      return true;
     }
 
-    googleSigninBtn.addEventListener("click", () => {
+    function startGoogleAuth() {
       if (isAuthSubmitting) return;
-      clearAuthFeedback();
 
       if (sheetMode === "existing") {
-        const parsedId = parseSpreadsheetId(existingSheetInput.value);
-        if (!parsedId) {
-          showAuthFeedback("Pega el enlace o ID de tu Google Sheet antes de continuar.", "err");
+        const cleanId = parseSpreadsheetId(existingSheetInput.value);
+        if (!cleanId) {
+          showAuthFeedback("Pega un enlace o ID válido de Google Sheets antes de continuar.", "err");
           return;
         }
+      }
+
+      if (!initGoogleTokenClient()) {
+        showAuthFeedback("El servicio de Google Identity aún está cargando. Espera un segundo e inténtalo de nuevo.", "err");
+        return;
       }
 
       isAuthSubmitting = true;
       googleSigninBtn.disabled = true;
-      googleSigninBtn.textContent = "Abriendo permisos de Google...";
+      clearAuthFeedback();
+      tokenClient.requestAccessToken({ prompt: "consent" });
+    }
 
-      requestGoogleAccessToken(async (accessToken) => {
-        const userInfo = await fetchGoogleUserInfo(accessToken);
-        authSession.user = {
-          name: userInfo.name || userInfo.email?.split("@")[0] || "Usuario",
-          email: userInfo.email || "",
-          picture: userInfo.picture || "",
-          sub: userInfo.sub || ""
-        };
-
-        let resolvedSheet;
-        if (sheetMode === "new") {
-          resolvedSheet = await createUserGoogleSheet(accessToken, newSheetTitleInput.value);
-        } else {
-          resolvedSheet = await verifyExistingGoogleSheet(accessToken, existingSheetInput.value);
-        }
-
-        saveSheetPreference(resolvedSheet);
-        await notifyAuthToN8n(authSession.user, resolvedSheet);
-        syncAccessGate();
-      });
-    });
-
-    sidebarCreateSheetBtn.addEventListener("click", () => {
-      if (!hasValidToken()) {
-        showAuthFeedback("Tu sesión de Google caducó. Vuelve a autorizar para crear una hoja.", "err");
-        authSession.accessToken = null;
-        syncAccessGate();
-        return;
-      }
-
-      const customName = prompt("Nombre de la nueva hoja de Google Sheets:", `Control IA - ${new Date().toLocaleDateString()}`);
-      if (!customName || !customName.trim()) return;
-
-      connectionStatusEl.textContent = "Creando hoja...";
-      createUserGoogleSheet(authSession.accessToken, customName.trim())
-        .then((created) => {
-          saveSheetPreference(created);
-          renderAll();
-          connectionStatusEl.textContent = "Listo";
-        })
-        .catch((err) => {
-          connectionStatusEl.textContent = "Error";
-          alert(`No se pudo crear la hoja: ${err.message}`);
-        });
-    });
-
-    sidebarChangeSheetBtn.addEventListener("click", async () => {
-      if (!hasValidToken()) {
-        authSession.accessToken = null;
-        syncAccessGate();
-        return;
-      }
-
-      const raw = prompt(
-        "Pega el enlace o el ID de otra hoja de Google Sheets de tu cuenta:",
-        authSession.sheet?.spreadsheetId || ""
-      );
-      if (!raw || !raw.trim()) return;
-
-      try {
-        connectionStatusEl.textContent = "Verificando hoja...";
-        const verified = await verifyExistingGoogleSheet(authSession.accessToken, raw.trim());
-        saveSheetPreference(verified);
-        renderAll();
-        connectionStatusEl.textContent = "Listo";
-      } catch (err) {
-        connectionStatusEl.textContent = "Error";
-        alert(`No se pudo cambiar la hoja: ${err.message}`);
-      }
-    });
-
-    logoutBtn.addEventListener("click", () => {
-      if (isSending) return;
-      if (authSession.accessToken && window.google?.accounts?.oauth2?.revoke) {
-        try {
-          window.google.accounts.oauth2.revoke(authSession.accessToken);
-        } catch {}
-      }
+    function logout() {
+      const currentToken = authSession.accessToken;
       authSession.accessToken = null;
       authSession.expiresAt = 0;
       authSession.user = null;
-      clearAuthFeedback();
-      syncAccessGate();
-    });
 
-    tabNewSheetBtn.addEventListener("click", () => setSheetMode("new"));
-    tabExistingSheetBtn.addEventListener("click", () => setSheetMode("existing"));
-
-    function isMobileView() {
-      return window.innerWidth <= 768;
-    }
-
-    function syncSidebarBackdrop() {
-      const isOpen = !sidebar.classList.contains("collapsed");
-      sidebarBackdrop.classList.toggle("visible", isMobileView() && isOpen);
-    }
-
-    function setSidebarCollapsed(collapsed) {
-      sidebar.classList.toggle("collapsed", collapsed);
-      syncSidebarBackdrop();
-    }
-
-    function createSession(title = "Ventana de inicio") {
-      return {
-        id: "web-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
-        title,
-        messages: []
-      };
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.sessions) && parsed.sessions.length > 0) {
-            return {
-              activeId: parsed.activeId || parsed.sessions[0].id,
-              sessions: parsed.sessions
-            };
-          }
-        }
-      } catch {}
-      const initial = createSession("Ventana de inicio");
-      return {
-        activeId: initial.id,
-        sessions: [initial]
-      };
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {}
-    }
-
-    function getActiveSession() {
-      return state.sessions.find((s) => s.id === state.activeId) || state.sessions[0];
-    }
-
-    function formatTime(isoString) {
-      try {
-        return new Date(isoString).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      } catch {
-        return "";
+      if (currentToken && window.google?.accounts?.oauth2?.revoke) {
+        try {
+          window.google.accounts.oauth2.revoke(currentToken, () => {});
+        } catch {}
       }
+
+      syncAccessGate();
+      setSheetMode(sheetMode);
     }
 
     function escapeHtml(str) {
@@ -1450,12 +1387,11 @@
         .replace(/'/g, "&#039;");
     }
 
-    function formatMessageHtml(text) {
-      const safe = escapeHtml(text);
-      const withCodeBlocks = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
-        return `<pre><code>${code.trim()}</code></pre>`;
-      });
-      return withCodeBlocks.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    function formatBubbleContent(text) {
+      let safe = escapeHtml(text);
+      safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
+      safe = safe.replace(/`([^`\n]+)`/g, (_, inlineCode) => `<code>${inlineCode}</code>`);
+      return safe;
     }
 
     function scrollToBottom() {
@@ -1467,45 +1403,43 @@
     function renderSessions() {
       sessionsListEl.innerHTML = "";
       state.sessions.forEach((session) => {
-        const item = document.createElement("div");
-        item.className = "session-item" + (session.id === state.activeId ? " active" : "");
-        item.textContent = session.title || "Ventana de inicio";
-        item.title = session.title || "Ventana de inicio";
-        item.addEventListener("click", () => {
-          if (isSending) return;
-          state.activeId = session.id;
+        const div = document.createElement("div");
+        div.className = "session-item" + (session.id === state.activeSessionId ? " active" : "");
+        div.textContent = session.title || "Conversación";
+        div.title = session.title || "Conversación";
+        div.addEventListener("click", () => {
+          state.activeSessionId = session.id;
           saveState();
           renderAll();
           if (isMobileView()) {
-            setSidebarCollapsed(true);
+            setSidebarOpen(false);
           }
         });
-        sessionsListEl.appendChild(item);
+        sessionsListEl.appendChild(div);
       });
     }
 
-    function renderWelcomeCard() {
-      const nombre = authSession.user?.name || authSession.user?.email || "usuario";
-      const hojaNombre = authSession.sheet?.title || "tu Google Sheet";
+    function renderWelcome() {
       const card = document.createElement("div");
       card.className = "welcome-card";
       card.innerHTML = `
-        <span class="welcome-badge">Cuenta conectada · Hoja aislada</span>
-        <h2>Hola ${escapeHtml(nombre)}, trabajando sobre "${escapeHtml(hojaNombre)}"</h2>
-        <p>Las consultas y registros que pidas se enviarán junto con tu token de Google y el ID de tu hoja para operar bajo tu cuenta.</p>
+        <span class="welcome-badge">Sesión Google OAuth · Hoja Aislada</span>
+        <h2>¿Qué hacemos hoy en tu Google Sheet?</h2>
+        <p>
+          Tus peticiones viajan con tu cuenta autenticado y el ID de tu hoja activa (<strong>${escapeHtml(authSession.sheet?.title || "Google Sheet")}</strong>). Selecciona el nivel de esfuerzo antes de enviar.
+        </p>
         <div class="quick-prompts">
-          <button type="button" class="quick-btn" data-prompt="Hola, ¿qué puedes hacer con mi hoja de Google Sheets?">Probar conexión</button>
-          <button type="button" class="quick-btn" data-prompt="Agrega una fila de prueba con fecha de hoy, concepto 'Prueba OAuth' y monto 10.">Registrar fila de prueba</button>
-          <button type="button" class="quick-btn" data-prompt="Muéstrame el resumen de las filas actuales de mi hoja.">Leer mi hoja</button>
+          <button class="quick-btn" type="button" data-prompt="Resume las filas actuales de mi hoja">Resume mi hoja</button>
+          <button class="quick-btn" type="button" data-prompt="Agrega un registro de prueba con la fecha de hoy">Agregar registro</button>
+          <button class="quick-btn" type="button" data-prompt="Crea una pestaña llamada Notas">Crear pestaña</button>
         </div>
       `;
 
       card.querySelectorAll(".quick-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const text = btn.getAttribute("data-prompt");
-          if (text && !isSending) {
-            sendMessage(text);
-          }
+          promptInput.value = btn.dataset.prompt;
+          autoResizeTextarea();
+          sendMessage(promptInput.value);
         });
       });
 
@@ -1518,7 +1452,8 @@
       chatInnerEl.innerHTML = "";
 
       if (!session.messages || session.messages.length === 0) {
-        renderWelcomeCard();
+        renderWelcome();
+        scrollToBottom();
         return;
       }
 
@@ -1528,12 +1463,25 @@
 
         const meta = document.createElement("div");
         meta.className = "message-meta";
-        const senderLabel = msg.role === "user" ? "Tú" : msg.role === "error" ? "Aviso" : "Asistente";
-        meta.textContent = `${senderLabel} · ${formatTime(msg.time)}`;
+        const effortLabel = msg.effort ? ` · ${msg.effort}` : "";
+        meta.textContent = (msg.role === "user" ? "Tú" : msg.role === "error" ? "Error" : "Asistente") + effortLabel + (msg.time ? ` · ${msg.time}` : "");
 
         const bubble = document.createElement("div");
         bubble.className = "bubble";
-        bubble.innerHTML = formatMessageHtml(msg.text);
+        bubble.innerHTML = formatBubbleContent(msg.text);
+
+        if (msg.role === "error" && msg.retryable && msg.retryText) {
+          const retryBtn = document.createElement("button");
+          retryBtn.type = "button";
+          retryBtn.className = "retry-btn";
+          retryBtn.textContent = "Reintentar envío";
+          retryBtn.addEventListener("click", () => {
+            if (!isSending) {
+              sendMessage(msg.retryText, { isRetry: true });
+            }
+          });
+          bubble.appendChild(retryBtn);
+        }
 
         row.appendChild(meta);
         row.appendChild(bubble);
@@ -1550,201 +1498,294 @@
 
     function showTypingIndicator() {
       removeTypingIndicator();
-      const el = document.createElement("div");
-      el.id = "typing-indicator";
-      el.className = "typing-indicator";
-      el.innerHTML = `
-        <span>Pensando</span>
-        <span class="dot-pulse"><span></span><span></span><span></span></span>
+      const row = document.createElement("div");
+      row.id = "typing-row";
+      row.className = "message-row bot";
+      row.innerHTML = `
+        <div class="typing-indicator">
+          <span>Procesando (${escapeHtml(responseEffort)})</span>
+          <span class="dot-pulse"><span></span><span></span><span></span></span>
+        </div>
       `;
-      chatInnerEl.appendChild(el);
+      chatInnerEl.appendChild(row);
       scrollToBottom();
     }
 
     function removeTypingIndicator() {
-      const existing = document.getElementById("typing-indicator");
-      if (existing) existing.remove();
+      const el = document.getElementById("typing-row");
+      if (el) el.remove();
     }
 
-    function extractReplyFromPayload(data) {
+    function extractReplyText(data) {
       if (typeof data === "string") return data;
       if (Array.isArray(data) && data.length > 0) {
-        return extractReplyFromPayload(data[0]);
+        return extractReplyText(data[0]);
       }
       if (data && typeof data === "object") {
-        if (typeof data.respuesta === "string" && data.respuesta.trim()) return data.respuesta;
-        if (typeof data.output === "string" && data.output.trim()) return data.output;
-        if (typeof data.text === "string" && data.text.trim()) return data.text;
-        if (typeof data.message === "string" && data.message.trim()) return data.message;
-        if (data.data) return extractReplyFromPayload(data.data);
+        if (typeof data.output === "string") return data.output;
+        if (typeof data.text === "string") return data.text;
+        if (typeof data.response === "string") return data.response;
+        if (typeof data.message === "string") return data.message;
+        if (data.data && typeof data.data === "object") {
+          return extractReplyText(data.data);
+        }
         return JSON.stringify(data, null, 2);
       }
-      return "Respuesta vacía recibida desde n8n.";
+      return "Respuesta recibida sin contenido legible.";
     }
 
-    async function sendMessage(text) {
-      const cleanText = text.trim();
-      if (!cleanText || isSending) return;
+    function formatNow() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
 
-      if (!hasValidToken()) {
-        authSession.accessToken = null;
+    async function sendMessage(rawText, options = {}) {
+      const text = (rawText || "").trim();
+      if (!text || isSending) return;
+
+      if (!hasValidToken() || !authSession.user?.email) {
         syncAccessGate();
-        showAuthFeedback("Tu token de Google expiró. Inicia sesión de nuevo para continuar.", "err");
+        showAuthFeedback("Tu sesión de Google expiró o no está activa. Inicia sesión de nuevo.", "err");
+        return;
+      }
+
+      if (!authSession.sheet?.spreadsheetId) {
+        alert("Primero selecciona o crea una hoja de Google Sheets.");
         return;
       }
 
       const session = getActiveSession();
-      if (session.messages.length === 0) {
-        session.title = cleanText.length > 34 ? cleanText.slice(0, 34) + "..." : cleanText;
+      if (!options.isRetry) {
+        if (session.messages.length === 0) {
+          session.title = text.slice(0, 34) + (text.length > 34 ? "..." : "");
+        }
+
+        session.messages.push({
+          role: "user",
+          text,
+          effort: responseEffort,
+          time: formatNow()
+        });
       }
 
-      session.messages.push({
-        role: "user",
-        text: cleanText,
-        time: new Date().toISOString()
-      });
       saveState();
       renderAll();
 
-      promptInput.value = "";
-      promptInput.style.height = "auto";
+      if (!options.isRetry) {
+        promptInput.value = "";
+        autoResizeTextarea();
+      }
+
       isSending = true;
       sendBtn.disabled = true;
-      connectionStatusEl.textContent = "Respondiendo...";
+      connectionStatusEl.textContent = "Enviando...";
       showTypingIndicator();
+
+      const payload = {
+        mensaje: text,
+        esfuerzo: responseEffort,
+        sessionId: session.id,
+        googleAuth: {
+          accessToken: authSession.accessToken,
+          expiresAt: authSession.expiresAt,
+          user: authSession.user
+        },
+        sheet: {
+          spreadsheetId: authSession.sheet.spreadsheetId,
+          title: authSession.sheet.title
+        }
+      };
 
       try {
         const response = await fetch(WEBHOOK_URL, {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authSession.accessToken}`
           },
-          body: JSON.stringify({
-            mensaje: cleanText,
-            sessionId: session.id,
-            canal: "web",
-            usuario: {
-              email: authSession.user?.email || "",
-              nombre: authSession.user?.name || ""
-            },
-            googleAuth: {
-              accessToken: authSession.accessToken,
-              spreadsheetId: authSession.sheet?.spreadsheetId || "",
-              spreadsheetTitle: authSession.sheet?.title || ""
-            }
-          })
+          body: JSON.stringify(payload)
         });
 
         const rawBody = await response.text();
-        let parsedBody;
+        let parsedBody = rawBody;
         try {
           parsedBody = JSON.parse(rawBody);
-        } catch {
-          parsedBody = rawBody;
-        }
+        } catch {}
+
+        removeTypingIndicator();
 
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${typeof parsedBody === "string" ? parsedBody : JSON.stringify(parsedBody)}`);
+          const detail = typeof parsedBody === "object" ? JSON.stringify(parsedBody) : rawBody;
+          lastFailedMessage = text;
+          session.messages.push({
+            role: "error",
+            text: `Error HTTP ${response.status} al contactar n8n${detail ? `: ${detail}` : ""}`,
+            effort: responseEffort,
+            retryable: true,
+            retryText: text,
+            time: formatNow()
+          });
+          connectionStatusEl.textContent = "Error";
+        } else {
+          lastFailedMessage = "";
+          const reply = extractReplyText(parsedBody);
+          session.messages.push({
+            role: "bot",
+            text: reply,
+            effort: responseEffort,
+            time: formatNow()
+          });
+          connectionStatusEl.textContent = "Listo";
         }
-
-        const replyText = extractReplyFromPayload(parsedBody);
-        removeTypingIndicator();
-
-        session.messages.push({
-          role: "bot",
-          text: replyText,
-          time: new Date().toISOString()
-        });
-        saveState();
-        renderAll();
-        connectionStatusEl.textContent = "Listo";
       } catch (err) {
         removeTypingIndicator();
+        lastFailedMessage = text;
         session.messages.push({
           role: "error",
-          text: `No se pudo completar la consulta con n8n.\nDetalle: ${err.message}`,
-          time: new Date().toISOString()
+          text: `No se pudo conectar con n8n (${WEBHOOK_URL}). Detalle: ${err.message}`,
+          effort: responseEffort,
+          retryable: true,
+          retryText: text,
+          time: formatNow()
         });
-        saveState();
-        renderAll();
-        connectionStatusEl.textContent = "Error de conexión";
+        connectionStatusEl.textContent = "Sin conexión";
       } finally {
         isSending = false;
         sendBtn.disabled = false;
+        saveState();
+        renderAll();
         if (!isMobileView()) {
           promptInput.focus();
         }
       }
     }
 
-    toggleSidebarBtn.addEventListener("click", () => {
-      setSidebarCollapsed(!sidebar.classList.contains("collapsed"));
+    function autoResizeTextarea() {
+      promptInput.style.height = "auto";
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 140) + "px";
+    }
+
+    function setSidebarOpen(open) {
+      if (isMobileView()) {
+        sidebar.classList.toggle("collapsed", !open);
+        sidebarBackdrop.classList.toggle("visible", open);
+      } else {
+        sidebar.classList.toggle("collapsed", !open);
+        sidebarBackdrop.classList.remove("visible");
+      }
+    }
+
+    function applyInitialSidebarLayout() {
+      if (isMobileView()) {
+        sidebar.classList.add("collapsed");
+        sidebarBackdrop.classList.remove("visible");
+      } else {
+        sidebar.classList.remove("collapsed");
+        sidebarBackdrop.classList.remove("visible");
+      }
+    }
+
+    tabNewSheetBtn.addEventListener("click", () => setSheetMode("new"));
+    tabExistingSheetBtn.addEventListener("click", () => setSheetMode("existing"));
+    googleSigninBtn.addEventListener("click", startGoogleAuth);
+    logoutBtn.addEventListener("click", logout);
+
+    effortButtons.forEach((btn) => {
+      btn.addEventListener("click", () => setEffortMode(btn.dataset.effort));
     });
 
-    sidebarBackdrop.addEventListener("click", () => {
-      setSidebarCollapsed(true);
+    sidebarCreateSheetBtn.addEventListener("click", async () => {
+      if (!hasValidToken()) {
+        syncAccessGate();
+        return;
+      }
+      const title = prompt("Nombre para la nueva hoja de Google Sheets:", "Control IA - Nueva Hoja");
+      if (!title) return;
+      try {
+        connectionStatusEl.textContent = "Creando hoja...";
+        const created = await createUserGoogleSheet(authSession.accessToken, title);
+        saveSheetPreference(created);
+        connectionStatusEl.textContent = "Listo";
+        renderMessages();
+      } catch (err) {
+        connectionStatusEl.textContent = "Error";
+        alert("No se pudo crear la hoja: " + err.message);
+      }
     });
+
+    sidebarChangeSheetBtn.addEventListener("click", async () => {
+      if (!hasValidToken()) {
+        syncAccessGate();
+        return;
+      }
+      const raw = prompt("Pega la URL o ID de la hoja de Google Sheets:", authSession.sheet?.spreadsheetId || "");
+      if (!raw) return;
+      try {
+        connectionStatusEl.textContent = "Verificando hoja...";
+        const verified = await verifyExistingGoogleSheet(authSession.accessToken, raw);
+        saveSheetPreference(verified);
+        connectionStatusEl.textContent = "Listo";
+        renderMessages();
+      } catch (err) {
+        connectionStatusEl.textContent = "Error";
+        alert("No se pudo vincular la hoja: " + err.message);
+      }
+    });
+
+    toggleSidebarBtn.addEventListener("click", () => {
+      const currentlyOpen = !sidebar.classList.contains("collapsed");
+      setSidebarOpen(!currentlyOpen);
+    });
+
+    sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
 
     newChatBtn.addEventListener("click", () => {
-      if (isSending) return;
-      const newSession = createSession("Ventana de inicio");
-      state.sessions.unshift(newSession);
-      state.activeId = newSession.id;
+      const fresh = createEmptySession();
+      state.sessions.unshift(fresh);
+      state.activeSessionId = fresh.id;
       saveState();
       renderAll();
       if (isMobileView()) {
-        setSidebarCollapsed(true);
-      } else {
+        setSidebarOpen(false);
+      }
+      if (!isMobileView()) {
         promptInput.focus();
       }
     });
 
     clearHistoryBtn.addEventListener("click", () => {
-      if (isSending) return;
-      const fresh = createSession("Ventana de inicio");
+      const fresh = createEmptySession();
       state.sessions = [fresh];
-      state.activeId = fresh.id;
+      state.activeSessionId = fresh.id;
       saveState();
       renderAll();
-      if (isMobileView()) {
-        setSidebarCollapsed(true);
-      }
     });
 
-    promptInput.addEventListener("input", () => {
-      promptInput.style.height = "auto";
-      promptInput.style.height = Math.min(promptInput.scrollHeight, 140) + "px";
-    });
-
-    promptInput.addEventListener("focus", () => {
-      setTimeout(scrollToBottom, 200);
-    });
+    promptInput.addEventListener("input", autoResizeTextarea);
 
     promptInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && !isMobileView()) {
         e.preventDefault();
-        chatForm.requestSubmit();
+        if (!isSending) {
+          sendMessage(promptInput.value);
+        }
       }
     });
 
     chatForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      sendMessage(promptInput.value);
-    });
-
-    window.addEventListener("resize", () => {
-      if (!isMobileView()) {
-        sidebarBackdrop.classList.remove("visible");
-      } else {
-        syncSidebarBackdrop();
+      if (!isSending) {
+        sendMessage(promptInput.value);
       }
     });
 
-    if (isMobileView()) {
-      setSidebarCollapsed(true);
-    }
+    window.addEventListener("resize", applyInitialSidebarLayout);
 
+    applyInitialSidebarLayout();
+    setEffortMode("normal");
     syncAccessGate();
+    window.addEventListener("load", () => {
+      initGoogleTokenClient();
+    });
   </script>
 </body>
 </html>
