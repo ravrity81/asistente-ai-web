@@ -621,6 +621,18 @@
       white-space: pre-wrap;
     }
 
+    .bubble-img {
+      display: block;
+      max-width: 240px;
+      max-height: 220px;
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      object-fit: contain;
+    }
+
     .user .bubble {
       background-color: var(--bg-user);
       color: #ffffff;
@@ -728,16 +740,72 @@
       background-color: var(--bg-main);
     }
 
-    .effort-bar {
+    .image-preview-bar {
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto 6px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .image-preview-bar.visible {
+      display: flex;
+    }
+
+    .image-preview-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .image-preview-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .remove-img-btn {
+      background-color: var(--bg-surface);
+      color: var(--danger-text);
+      border: 1px solid var(--danger-border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .controls-bar {
       max-width: 900px;
       width: 100%;
       margin: 0 auto 6px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
       font-size: 0.76rem;
       color: var(--text-secondary);
+    }
+
+    .effort-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .effort-btn {
@@ -758,6 +826,28 @@
       border-color: var(--accent);
     }
 
+    .model-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .model-select {
+      background-color: var(--bg-sidebar);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .model-select:focus {
+      border-color: var(--accent);
+    }
+
     .composer {
       max-width: 900px;
       width: 100%;
@@ -765,7 +855,7 @@
       background-color: var(--bg-sidebar);
       border: 1px solid var(--border-color);
       border-radius: 22px;
-      padding: 8px 12px 8px 16px;
+      padding: 8px 12px 8px 14px;
       display: flex;
       align-items: flex-end;
       gap: 8px;
@@ -773,6 +863,27 @@
     }
 
     .composer:focus-within {
+      border-color: var(--accent);
+    }
+
+    .attach-btn {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      width: 38px;
+      height: 38px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .attach-btn:hover:not(:disabled) {
+      background-color: var(--bg-hover);
       border-color: var(--accent);
     }
 
@@ -988,24 +1099,44 @@
       </main>
 
       <div class="composer-wrap">
-        <div class="effort-bar" role="group" aria-label="Nivel de esfuerzo">
-          <span>Esfuerzo:</span>
-          <button type="button" class="effort-btn" data-effort="rapido">Rápido</button>
-          <button type="button" class="effort-btn active" data-effort="normal">Normal</button>
-          <button type="button" class="effort-btn" data-effort="profundo">A fondo</button>
+        <div id="image-preview-bar" class="image-preview-bar">
+          <div class="image-preview-left">
+            <img id="image-preview-thumb" class="image-preview-thumb" alt="Vista previa" />
+            <span id="image-preview-name">Imagen lista para enviar</span>
+          </div>
+          <button id="remove-image-btn" class="remove-img-btn" type="button">Quitar</button>
+        </div>
+
+        <div class="controls-bar">
+          <div class="effort-bar" role="group" aria-label="Nivel de esfuerzo">
+            <span>Esfuerzo:</span>
+            <button type="button" class="effort-btn" data-effort="rapido">Rápido</button>
+            <button type="button" class="effort-btn active" data-effort="normal">Normal</button>
+            <button type="button" class="effort-btn" data-effort="profundo">A fondo</button>
+          </div>
+
+          <div class="model-select-wrap">
+            <label for="model-select">IA:</label>
+            <select id="model-select" class="model-select" aria-label="Seleccionar modelo de IA">
+              <option value="auto" selected>Auto (Gemini + relevo Cohere)</option>
+              <option value="gemini">Gemini</option>
+              <option value="cohere">Cohere</option>
+            </select>
+          </div>
         </div>
 
         <form id="chat-form" class="composer">
+          <input id="image-file-input" type="file" accept="image/*" style="display: none;" />
+          <button id="attach-image-btn" class="attach-btn" type="button" title="Adjuntar o tomar imagen" aria-label="Adjuntar imagen">📷</button>
           <textarea
             id="prompt-input"
             rows="1"
-            placeholder="Escribe tu mensaje para trabajar sobre tu Google Sheet..."
-            required
+            placeholder="Escribe tu mensaje o adjunta/pega una imagen..."
           ></textarea>
           <button id="send-btn" type="submit">Enviar</button>
         </form>
         <div class="composer-hint">
-          Toca Enviar o Enter · Cada acción usa tu cuenta de Google y tu hoja seleccionada
+          Toca Enviar o Enter · Puedes pegar imágenes (Ctrl+V) o subirlas desde tu dispositivo
         </div>
       </div>
     </div>
@@ -1038,7 +1169,8 @@
 
     let sheetMode = "new";
     let responseEffort = "normal";
-    let lastFailedMessage = "";
+    let selectedModel = "auto";
+    let pendingImage = null; // { base64, mimeType, previewUrl, name }
     let isAuthSubmitting = false;
     let isSending = false;
     let tokenClient = null;
@@ -1076,6 +1208,13 @@
     const promptInput = document.getElementById("prompt-input");
     const sendBtn = document.getElementById("send-btn");
     const effortButtons = document.querySelectorAll(".effort-btn");
+    const modelSelectEl = document.getElementById("model-select");
+    const imageFileInputEl = document.getElementById("image-file-input");
+    const attachImageBtnEl = document.getElementById("attach-image-btn");
+    const imagePreviewBarEl = document.getElementById("image-preview-bar");
+    const imagePreviewThumbEl = document.getElementById("image-preview-thumb");
+    const imagePreviewNameEl = document.getElementById("image-preview-name");
+    const removeImageBtnEl = document.getElementById("remove-image-btn");
 
     endpointDisplayEl.textContent = WEBHOOK_URL;
     endpointDisplayEl.title = WEBHOOK_URL;
@@ -1111,7 +1250,17 @@
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const lightState = {
+          activeSessionId: state.activeSessionId,
+          sessions: state.sessions.map((s) => ({
+            ...s,
+            messages: (s.messages || []).map((m) => {
+              const { imagePreview, ...rest } = m;
+              return rest;
+            })
+          }))
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState));
       } catch {}
     }
 
@@ -1192,6 +1341,81 @@
       effortButtons.forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.effort === responseEffort);
       });
+    }
+
+    function updateImagePreviewUI() {
+      if (pendingImage) {
+        imagePreviewThumbEl.src = pendingImage.previewUrl;
+        imagePreviewNameEl.textContent = pendingImage.name || "Imagen adjunta";
+        imagePreviewBarEl.classList.add("visible");
+      } else {
+        imagePreviewThumbEl.removeAttribute("src");
+        imagePreviewNameEl.textContent = "";
+        imagePreviewBarEl.classList.remove("visible");
+        imageFileInputEl.value = "";
+      }
+    }
+
+    function clearPendingImage() {
+      pendingImage = null;
+      updateImagePreviewUI();
+    }
+
+    async function fileToCompressedBase64(file, maxDim = 1024, quality = 0.75) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = dataUrl;
+      });
+
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const compressedUrl = canvas.toDataURL("image/jpeg", quality);
+      return {
+        mimeType: "image/jpeg",
+        base64: compressedUrl.split(",")[1],
+        previewUrl: compressedUrl,
+        name: file.name || "imagen.jpg"
+      };
+    }
+
+    async function handleImageFile(file) {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        alert("Selecciona un archivo de imagen válido.");
+        return;
+      }
+      try {
+        connectionStatusEl.textContent = "Procesando imagen...";
+        pendingImage = await fileToCompressedBase64(file);
+        updateImagePreviewUI();
+        connectionStatusEl.textContent = "Listo";
+      } catch (err) {
+        connectionStatusEl.textContent = "Error";
+        alert("No se pudo procesar la imagen: " + err.message);
+      }
     }
 
     function syncAccessGate() {
@@ -1389,7 +1613,7 @@
     }
 
     function formatBubbleContent(text) {
-      let safe = escapeHtml(text);
+      let safe = escapeHtml(text || "");
       safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
       safe = safe.replace(/`([^`\n]+)`/g, (_, inlineCode) => `<code>${inlineCode}</code>`);
       safe = safe.replace(/\*\*([^*\n]+)\*\*/g, (_, boldText) => `<strong>${boldText}</strong>`);
@@ -1428,7 +1652,7 @@
         <span class="welcome-badge">Sesión Google OAuth · Hoja Aislada</span>
         <h2>¿Qué hacemos hoy en tu Google Sheet?</h2>
         <p>
-          Tus peticiones viajan con tu cuenta autenticada y el ID de tu hoja activa (<strong>${escapeHtml(authSession.sheet?.title || "Google Sheet")}</strong>). Selecciona el nivel de esfuerzo antes de enviar.
+          Tus peticiones viajan con tu cuenta autenticada y el ID de tu hoja activa (<strong>${escapeHtml(authSession.sheet?.title || "Google Sheet")}</strong>). Puedes escribir, adjuntar o pegar imágenes, elegir IA y ajustar el esfuerzo.
         </p>
         <div class="quick-prompts">
           <button class="quick-btn" type="button" data-prompt="Resume las filas actuales de mi hoja">Resume mi hoja</button>
@@ -1465,15 +1689,28 @@
 
         const meta = document.createElement("div");
         meta.className = "message-meta";
+        const modelLabel = msg.model ? ` · ${msg.model}` : "";
         const effortLabel = msg.effort ? ` · ${msg.effort}` : "";
         meta.textContent =
           (msg.role === "user" ? "Tú" : msg.role === "error" ? "Error" : "Asistente") +
+          modelLabel +
           effortLabel +
           (msg.time ? ` · ${msg.time}` : "");
 
         const bubble = document.createElement("div");
         bubble.className = "bubble";
-        bubble.innerHTML = formatBubbleContent(msg.text);
+
+        if (msg.imagePreview) {
+          const imgEl = document.createElement("img");
+          imgEl.src = msg.imagePreview;
+          imgEl.alt = "Imagen enviada";
+          imgEl.className = "bubble-img";
+          bubble.appendChild(imgEl);
+        }
+
+        const textSpan = document.createElement("span");
+        textSpan.innerHTML = formatBubbleContent(msg.text);
+        bubble.appendChild(textSpan);
 
         if (msg.role === "error" && msg.retryable && msg.retryText) {
           const retryBtn = document.createElement("button");
@@ -1509,7 +1746,7 @@
       row.className = "message-row bot";
       row.innerHTML = `
         <div class="typing-indicator">
-          <span>Procesando (${escapeHtml(responseEffort)})</span>
+          <span>Procesando (${escapeHtml(selectedModel)} · ${escapeHtml(responseEffort)})</span>
           <span class="dot-pulse"><span></span><span></span><span></span></span>
         </div>
       `;
@@ -1558,7 +1795,9 @@
 
     async function sendMessage(rawText, options = {}) {
       const text = (rawText || "").trim();
-      if (!text || isSending) return;
+      const imageToSend = options.isRetry ? null : pendingImage;
+
+      if ((!text && !imageToSend) || isSending) return;
 
       if (!hasValidToken() || !authSession.user?.email) {
         syncAccessGate();
@@ -1571,16 +1810,20 @@
         return;
       }
 
+      const displayText = text || "Analiza esta imagen";
       const session = getActiveSession();
+
       if (!options.isRetry) {
         if (session.messages.length === 0) {
-          session.title = text.slice(0, 34) + (text.length > 34 ? "..." : "");
+          session.title = displayText.slice(0, 34) + (displayText.length > 34 ? "..." : "");
         }
 
         session.messages.push({
           role: "user",
-          text,
+          text: displayText,
+          imagePreview: imageToSend ? imageToSend.previewUrl : null,
           effort: responseEffort,
+          model: selectedModel,
           time: formatNow()
         });
       }
@@ -1591,16 +1834,23 @@
       if (!options.isRetry) {
         promptInput.value = "";
         autoResizeTextarea();
+        clearPendingImage();
       }
 
       isSending = true;
       sendBtn.disabled = true;
+      attachImageBtnEl.disabled = true;
       connectionStatusEl.textContent = "Enviando...";
       showTypingIndicator();
 
       const payload = {
-        mensaje: text,
+        mensaje: displayText,
         esfuerzo: responseEffort,
+        modelo_ia: selectedModel,
+        imagen: imageToSend ? {
+          mimeType: imageToSend.mimeType,
+          base64: imageToSend.base64
+        } : null,
         sessionId: session.id,
         googleAuth: {
           accessToken: authSession.accessToken,
@@ -1633,42 +1883,43 @@
 
         if (!response.ok) {
           const detail = typeof parsedBody === "object" ? JSON.stringify(parsedBody) : rawBody;
-          lastFailedMessage = text;
           session.messages.push({
             role: "error",
             text: `Error HTTP ${response.status} al contactar n8n${detail ? `: ${detail}` : ""}`,
             effort: responseEffort,
+            model: selectedModel,
             retryable: true,
-            retryText: text,
+            retryText: displayText,
             time: formatNow()
           });
           connectionStatusEl.textContent = "Error";
         } else {
-          lastFailedMessage = "";
           const reply = extractReplyText(parsedBody);
           session.messages.push({
             role: "bot",
             text: reply,
             effort: responseEffort,
+            model: selectedModel,
             time: formatNow()
           });
           connectionStatusEl.textContent = "Listo";
         }
       } catch (err) {
         removeTypingIndicator();
-        lastFailedMessage = text;
         session.messages.push({
           role: "error",
           text: `No se pudo conectar con n8n (${WEBHOOK_URL}). Detalle: ${err.message}`,
           effort: responseEffort,
+          model: selectedModel,
           retryable: true,
-          retryText: text,
+          retryText: displayText,
           time: formatNow()
         });
         connectionStatusEl.textContent = "Sin conexión";
       } finally {
         isSending = false;
         sendBtn.disabled = false;
+        attachImageBtnEl.disabled = false;
         saveState();
         renderAll();
         if (!isMobileView()) {
@@ -1707,8 +1958,42 @@
     googleSigninBtn.addEventListener("click", startGoogleAuth);
     logoutBtn.addEventListener("click", logout);
 
+    attachImageBtnEl.addEventListener("click", () => {
+      if (!isSending) {
+        imageFileInputEl.click();
+      }
+    });
+
+    imageFileInputEl.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        await handleImageFile(file);
+      }
+    });
+
+    removeImageBtnEl.addEventListener("click", clearPendingImage);
+
+    promptInput.addEventListener("paste", async (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            await handleImageFile(file);
+            break;
+          }
+        }
+      }
+    });
+
     effortButtons.forEach((btn) => {
       btn.addEventListener("click", () => setEffortMode(btn.dataset.effort));
+    });
+
+    modelSelectEl.addEventListener("change", (e) => {
+      selectedModel = e.target.value || "auto";
     });
 
     sidebarCreateSheetBtn.addEventListener("click", async () => {
