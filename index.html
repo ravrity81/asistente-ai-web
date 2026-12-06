@@ -664,6 +664,7 @@
 
     .retry-btn {
       margin-top: 8px;
+      display: inline-block;
       background-color: var(--bg-surface);
       color: var(--text-primary);
       border: 1px solid var(--danger-border);
@@ -1391,6 +1392,7 @@
       let safe = escapeHtml(text);
       safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
       safe = safe.replace(/`([^`\n]+)`/g, (_, inlineCode) => `<code>${inlineCode}</code>`);
+      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, (_, boldText) => `<strong>${boldText}</strong>`);
       return safe;
     }
 
@@ -1426,7 +1428,7 @@
         <span class="welcome-badge">Sesión Google OAuth · Hoja Aislada</span>
         <h2>¿Qué hacemos hoy en tu Google Sheet?</h2>
         <p>
-          Tus peticiones viajan con tu cuenta autenticado y el ID de tu hoja activa (<strong>${escapeHtml(authSession.sheet?.title || "Google Sheet")}</strong>). Selecciona el nivel de esfuerzo antes de enviar.
+          Tus peticiones viajan con tu cuenta autenticada y el ID de tu hoja activa (<strong>${escapeHtml(authSession.sheet?.title || "Google Sheet")}</strong>). Selecciona el nivel de esfuerzo antes de enviar.
         </p>
         <div class="quick-prompts">
           <button class="quick-btn" type="button" data-prompt="Resume las filas actuales de mi hoja">Resume mi hoja</button>
@@ -1464,7 +1466,10 @@
         const meta = document.createElement("div");
         meta.className = "message-meta";
         const effortLabel = msg.effort ? ` · ${msg.effort}` : "";
-        meta.textContent = (msg.role === "user" ? "Tú" : msg.role === "error" ? "Error" : "Asistente") + effortLabel + (msg.time ? ` · ${msg.time}` : "");
+        meta.textContent =
+          (msg.role === "user" ? "Tú" : msg.role === "error" ? "Error" : "Asistente") +
+          effortLabel +
+          (msg.time ? ` · ${msg.time}` : "");
 
         const bubble = document.createElement("div");
         bubble.className = "bubble";
@@ -1480,6 +1485,7 @@
               sendMessage(msg.retryText, { isRetry: true });
             }
           });
+          bubble.appendChild(document.createElement("br"));
           bubble.appendChild(retryBtn);
         }
 
@@ -1517,17 +1523,29 @@
     }
 
     function extractReplyText(data) {
-      if (typeof data === "string") return data;
+      if (typeof data === "string") {
+        const trimmed = data.trim();
+        if ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+          try {
+            return extractReplyText(JSON.parse(trimmed));
+          } catch {}
+        }
+        return data.replace(/\\n/g, "\n");
+      }
       if (Array.isArray(data) && data.length > 0) {
         return extractReplyText(data[0]);
       }
       if (data && typeof data === "object") {
-        if (typeof data.output === "string") return data.output;
-        if (typeof data.text === "string") return data.text;
-        if (typeof data.response === "string") return data.response;
-        if (typeof data.message === "string") return data.message;
-        if (data.data && typeof data.data === "object") {
-          return extractReplyText(data.data);
+        const raw =
+          (typeof data.respuesta === "string" && data.respuesta) ||
+          (typeof data.output === "string" && data.output) ||
+          (typeof data.text === "string" && data.text) ||
+          (typeof data.response === "string" && data.response) ||
+          (typeof data.message === "string" && data.message) ||
+          (data.data && typeof data.data === "object" ? extractReplyText(data.data) : null);
+
+        if (typeof raw === "string") {
+          return raw.replace(/\\n/g, "\n");
         }
         return JSON.stringify(data, null, 2);
       }
