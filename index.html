@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#131314" />
-  <title>Asistente AI — Acceso Google Sheets &amp; Chat</title>
+  <title>Asistente AI — Chat &amp; Google Sheets Bajo Demanda</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
@@ -49,16 +49,17 @@
       position: fixed;
       inset: 0;
       z-index: 50;
-      background-color: var(--bg-main);
-      display: flex;
+      background-color: rgba(19, 19, 20, 0.88);
+      backdrop-filter: blur(4px);
+      display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
       overflow-y: auto;
     }
 
-    .auth-gate.hidden {
-      display: none;
+    .auth-gate.open {
+      display: flex;
     }
 
     .auth-card {
@@ -72,6 +73,13 @@
       flex-direction: column;
       gap: 15px;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .auth-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .auth-brand {
@@ -90,8 +98,23 @@
       background: linear-gradient(135deg, #8ab4f8, #c58af9);
     }
 
+    .close-modal-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .close-modal-btn:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+    }
+
     .auth-card h1 {
-      font-size: 1.32rem;
+      font-size: 1.28rem;
       line-height: 1.25;
       color: var(--text-primary);
     }
@@ -218,10 +241,6 @@
       width: 100%;
       height: 100dvh;
       overflow: hidden;
-    }
-
-    .app-shell.locked {
-      display: none;
     }
 
     .sidebar-backdrop {
@@ -460,7 +479,7 @@
     .header-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-shrink: 0;
     }
 
@@ -474,11 +493,29 @@
       font-size: 0.84rem;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background-color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .icon-btn:hover {
       background-color: var(--bg-surface);
+    }
+
+    .sheets-connect-btn {
+      background-color: var(--bg-surface);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 7px 11px;
+      min-height: 36px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sheets-connect-btn.connected {
+      color: var(--ok);
+      border-color: rgba(129, 201, 149, 0.55);
     }
 
     .header-title {
@@ -994,16 +1031,19 @@
   </style>
 </head>
 <body>
-  <section id="auth-gate" class="auth-gate" aria-label="Acceso con Google y Google Sheets">
+  <section id="auth-gate" class="auth-gate" aria-label="Conectar Google Sheets">
     <div class="auth-card">
-      <div class="auth-brand">
-        <span class="auth-brand-dot"></span>
-        <span>Acceso Seguro OAuth2 · Jarvis Sheets</span>
+      <div class="auth-top-row">
+        <div class="auth-brand">
+          <span class="auth-brand-dot"></span>
+          <span>Google Sheets Bajo Demanda</span>
+        </div>
+        <button id="close-auth-modal-btn" class="close-modal-btn" type="button">Cerrar</button>
       </div>
 
-      <h1>Conecta tu cuenta de Google</h1>
+      <h1>Conectar Google Sheets</h1>
       <p class="auth-subtitle">
-        Cada usuario otorga permisos sobre su propia cuenta de Gmail para leer, modificar o crear sus hojas de Google Sheets sin tocar las hojas de otros usuarios.
+        Solo necesitas autorizar Google cuando quieras leer, crear o modificar tus hojas de cálculo. El chat general funciona sin este paso.
       </p>
 
       <div class="auth-tabs" role="tablist">
@@ -1030,19 +1070,18 @@
       </div>
 
       <button id="google-signin-btn" class="google-btn" type="button">
-        <span>Continuar con Google y autorizar Sheets</span>
+        <span>Autorizar Google Sheets ahora</span>
       </button>
 
       <div id="auth-feedback" class="auth-feedback"></div>
 
       <div class="auth-footer-note">
-        Scopes solicitados: identidad, <code>spreadsheets</code> y <code>drive.file</code>.<br />
-        El token se mantiene en memoria y caduca automáticamente por seguridad.
+        Scopes solicitados al conectar: identidad, <code>spreadsheets</code> y <code>drive.file</code>.
       </div>
     </div>
   </section>
 
-  <div id="app-shell" class="app-shell locked">
+  <div id="app-shell" class="app-shell">
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
     <aside id="sidebar">
@@ -1060,12 +1099,12 @@
       </button>
 
       <div class="sheet-box">
-        <div class="sheet-box-title">Hoja activa del usuario</div>
-        <div id="active-sheet-name" style="font-size:0.82rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Sin hoja</div>
+        <div class="sheet-box-title">Google Sheets (Opcional)</div>
+        <div id="active-sheet-name" style="font-size:0.82rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">No conectado</div>
         <div id="active-sheet-id" class="sheet-id-text">ID: —</div>
         <div class="sheet-actions-row">
+          <button id="sidebar-connect-sheet-btn" class="mini-btn" type="button">Conectar / Cambiar</button>
           <button id="sidebar-create-sheet-btn" class="mini-btn" type="button">+ Nueva hoja</button>
-          <button id="sidebar-change-sheet-btn" class="mini-btn" type="button">Cambiar ID</button>
         </div>
       </div>
 
@@ -1073,8 +1112,8 @@
       <div id="sessions-list" class="sessions-list"></div>
 
       <div class="sidebar-footer">
-        <div id="sidebar-user-chip" class="user-chip">Sin sesión</div>
-        <div>Canal activo: <strong>Web OAuth → n8n</strong></div>
+        <div id="sidebar-user-chip" class="user-chip">Modo libre (sin Google Sheets)</div>
+        <div>Canal activo: <strong>Web → n8n</strong></div>
         <div id="endpoint-display" class="endpoint-pill"></div>
       </div>
     </aside>
@@ -1086,7 +1125,8 @@
           <div id="current-chat-title" class="header-title">Ventana de inicio</div>
         </div>
         <div class="header-right">
-          <button id="logout-btn" class="icon-btn" type="button">Cerrar sesión</button>
+          <button id="toggle-sheets-btn" class="sheets-connect-btn" type="button">Conectar Sheets</button>
+          <button id="logout-btn" class="icon-btn" type="button" style="display:none;">Desconectar</button>
           <div class="status-badge">
             <span class="status-dot"></span>
             <span id="connection-status">Listo</span>
@@ -1131,12 +1171,12 @@
           <textarea
             id="prompt-input"
             rows="1"
-            placeholder="Escribe tu mensaje o adjunta/pega una imagen..."
+            placeholder="Pregúntame lo que quieras, envía una imagen o usa Google Sheets..."
           ></textarea>
           <button id="send-btn" type="submit">Enviar</button>
         </form>
         <div class="composer-hint">
-          Toca Enviar o Enter · Puedes pegar imágenes (Ctrl+V) o subirlas desde tu dispositivo
+          Chat directo sin login previo · Conecta Google Sheets solo cuando necesites trabajar con hojas
         </div>
       </div>
     </div>
@@ -1170,14 +1210,14 @@
     let sheetMode = "new";
     let responseEffort = "normal";
     let selectedModel = "auto";
-    let pendingImage = null; // { base64, mimeType, previewUrl, name }
+    let pendingImage = null;
     let isAuthSubmitting = false;
     let isSending = false;
     let tokenClient = null;
     let state = loadState();
 
     const authGateEl = document.getElementById("auth-gate");
-    const appShellEl = document.getElementById("app-shell");
+    const closeAuthModalBtn = document.getElementById("close-auth-modal-btn");
     const tabNewSheetBtn = document.getElementById("tab-new-sheet");
     const tabExistingSheetBtn = document.getElementById("tab-existing-sheet");
     const newSheetGroupEl = document.getElementById("new-sheet-group");
@@ -1192,8 +1232,9 @@
     const toggleSidebarBtn = document.getElementById("toggle-sidebar-btn");
     const newChatBtn = document.getElementById("new-chat-btn");
     const clearHistoryBtn = document.getElementById("clear-history-btn");
+    const sidebarConnectSheetBtn = document.getElementById("sidebar-connect-sheet-btn");
     const sidebarCreateSheetBtn = document.getElementById("sidebar-create-sheet-btn");
-    const sidebarChangeSheetBtn = document.getElementById("sidebar-change-sheet-btn");
+    const toggleSheetsBtn = document.getElementById("toggle-sheets-btn");
     const activeSheetNameEl = document.getElementById("active-sheet-name");
     const activeSheetIdEl = document.getElementById("active-sheet-id");
     const sessionsListEl = document.getElementById("sessions-list");
@@ -1287,19 +1328,7 @@
           title: sheet.title
         }));
       } catch {}
-      updateSheetSidebarUI();
-    }
-
-    function updateSheetSidebarUI() {
-      if (authSession.sheet && authSession.sheet.spreadsheetId) {
-        activeSheetNameEl.textContent = authSession.sheet.title || "Hoja conectada";
-        activeSheetNameEl.title = authSession.sheet.title || "";
-        activeSheetIdEl.textContent = `ID: ${authSession.sheet.spreadsheetId}`;
-        activeSheetIdEl.title = authSession.sheet.spreadsheetId;
-      } else {
-        activeSheetNameEl.textContent = "Sin hoja asignada";
-        activeSheetIdEl.textContent = "ID: —";
-      }
+      syncSheetsUI();
     }
 
     function parseSpreadsheetId(rawInput) {
@@ -1312,6 +1341,15 @@
 
     function hasValidToken() {
       return Boolean(authSession.accessToken && Date.now() < authSession.expiresAt - 15000);
+    }
+
+    function openSheetsModal() {
+      clearAuthFeedback();
+      authGateEl.classList.add("open");
+    }
+
+    function closeSheetsModal() {
+      authGateEl.classList.remove("open");
     }
 
     function showAuthFeedback(msg, type = "ok") {
@@ -1343,99 +1381,30 @@
       });
     }
 
-    function updateImagePreviewUI() {
-      if (pendingImage) {
-        imagePreviewThumbEl.src = pendingImage.previewUrl;
-        imagePreviewNameEl.textContent = pendingImage.name || "Imagen adjunta";
-        imagePreviewBarEl.classList.add("visible");
-      } else {
-        imagePreviewThumbEl.removeAttribute("src");
-        imagePreviewNameEl.textContent = "";
-        imagePreviewBarEl.classList.remove("visible");
-        imageFileInputEl.value = "";
-      }
-    }
+    function syncSheetsUI() {
+      const connected = Boolean(hasValidToken() && authSession.user && authSession.user.email && authSession.sheet?.spreadsheetId);
 
-    function clearPendingImage() {
-      pendingImage = null;
-      updateImagePreviewUI();
-    }
-
-    async function fileToCompressedBase64(file, maxDim = 1024, quality = 0.75) {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-
-      const img = await new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = reject;
-        image.src = dataUrl;
-      });
-
-      let { width, height } = img;
-      if (width > maxDim || height > maxDim) {
-        if (width >= height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-      }
-
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, width, height);
-
-      const compressedUrl = canvas.toDataURL("image/jpeg", quality);
-      return {
-        mimeType: "image/jpeg",
-        base64: compressedUrl.split(",")[1],
-        previewUrl: compressedUrl,
-        name: file.name || "imagen.jpg"
-      };
-    }
-
-    async function handleImageFile(file) {
-      if (!file || !file.type || !file.type.startsWith("image/")) {
-        alert("Selecciona un archivo de imagen válido.");
-        return;
-      }
-      try {
-        connectionStatusEl.textContent = "Procesando imagen...";
-        pendingImage = await fileToCompressedBase64(file);
-        updateImagePreviewUI();
-        connectionStatusEl.textContent = "Listo";
-      } catch (err) {
-        connectionStatusEl.textContent = "Error";
-        alert("No se pudo procesar la imagen: " + err.message);
-      }
-    }
-
-    function syncAccessGate() {
-      const authenticated = Boolean(hasValidToken() && authSession.user && authSession.user.email);
-      authGateEl.classList.toggle("hidden", authenticated);
-      appShellEl.classList.toggle("locked", !authenticated);
-
-      if (authenticated) {
+      if (connected) {
         const label = authSession.user.name
           ? `${authSession.user.name} (${authSession.user.email})`
           : authSession.user.email;
         sidebarUserChipEl.textContent = label;
         sidebarUserChipEl.title = label;
-        updateSheetSidebarUI();
-        renderAll();
-        if (!isMobileView()) {
-          promptInput.focus();
-        }
+        activeSheetNameEl.textContent = authSession.sheet.title || "Hoja conectada";
+        activeSheetNameEl.title = authSession.sheet.title || "";
+        activeSheetIdEl.textContent = `ID: ${authSession.sheet.spreadsheetId}`;
+        activeSheetIdEl.title = authSession.sheet.spreadsheetId;
+        toggleSheetsBtn.textContent = "Sheets listo";
+        toggleSheetsBtn.classList.add("connected");
+        logoutBtn.style.display = "inline-block";
       } else {
-        sidebarUserChipEl.textContent = "Sin sesión";
+        sidebarUserChipEl.textContent = "Modo libre (sin Google Sheets)";
+        sidebarUserChipEl.title = "Modo libre";
+        activeSheetNameEl.textContent = authSession.sheet?.title || "No conectado";
+        activeSheetIdEl.textContent = authSession.sheet?.spreadsheetId ? `ID guardado: ${authSession.sheet.spreadsheetId}` : "ID: —";
+        toggleSheetsBtn.textContent = "Conectar Sheets";
+        toggleSheetsBtn.classList.remove("connected");
+        logoutBtn.style.display = "none";
       }
     }
 
@@ -1547,14 +1516,13 @@
               picture: userInfo.picture || ""
             };
             saveSheetPreference(resolvedSheet);
-
-            clearAuthFeedback();
-            syncAccessGate();
+            closeSheetsModal();
+            renderMessages();
           } catch (err) {
             authSession.accessToken = null;
             authSession.expiresAt = 0;
             showAuthFeedback(err.message || "Error al conectar con Google.", "err");
-            syncAccessGate();
+            syncSheetsUI();
           } finally {
             isAuthSubmitting = false;
             googleSigninBtn.disabled = false;
@@ -1587,7 +1555,7 @@
       tokenClient.requestAccessToken({ prompt: "consent" });
     }
 
-    function logout() {
+    function disconnectGoogleSheets() {
       const currentToken = authSession.accessToken;
       authSession.accessToken = null;
       authSession.expiresAt = 0;
@@ -1599,8 +1567,83 @@
         } catch {}
       }
 
-      syncAccessGate();
-      setSheetMode(sheetMode);
+      syncSheetsUI();
+      renderMessages();
+    }
+
+    function updateImagePreviewUI() {
+      if (pendingImage) {
+        imagePreviewThumbEl.src = pendingImage.previewUrl;
+        imagePreviewNameEl.textContent = pendingImage.name || "Imagen adjunta";
+        imagePreviewBarEl.classList.add("visible");
+      } else {
+        imagePreviewThumbEl.removeAttribute("src");
+        imagePreviewNameEl.textContent = "";
+        imagePreviewBarEl.classList.remove("visible");
+        imageFileInputEl.value = "";
+      }
+    }
+
+    function clearPendingImage() {
+      pendingImage = null;
+      updateImagePreviewUI();
+    }
+
+    async function fileToCompressedBase64(file, maxDim = 1024, quality = 0.75) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = dataUrl;
+      });
+
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const compressedUrl = canvas.toDataURL("image/jpeg", quality);
+      return {
+        mimeType: "image/jpeg",
+        base64: compressedUrl.split(",")[1],
+        previewUrl: compressedUrl,
+        name: file.name || "imagen.jpg"
+      };
+    }
+
+    async function handleImageFile(file) {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        alert("Selecciona un archivo de imagen válido.");
+        return;
+      }
+      try {
+        connectionStatusEl.textContent = "Procesando imagen...";
+        pendingImage = await fileToCompressedBase64(file);
+        updateImagePreviewUI();
+        connectionStatusEl.textContent = "Listo";
+      } catch (err) {
+        connectionStatusEl.textContent = "Error";
+        alert("No se pudo procesar la imagen: " + err.message);
+      }
     }
 
     function escapeHtml(str) {
@@ -1646,18 +1689,21 @@
     }
 
     function renderWelcome() {
+      const hasSheet = Boolean(hasValidToken() && authSession.sheet?.spreadsheetId);
+      const sheetStatusText = hasSheet
+        ? `Hoja conectada: <strong>${escapeHtml(authSession.sheet.title)}</strong>.`
+        : `Estás en modo chat libre. Si quieres trabajar con hojas, pulsa <strong>Conectar Sheets</strong> cuando lo necesites.`;
+
       const card = document.createElement("div");
       card.className = "welcome-card";
       card.innerHTML = `
-        <span class="welcome-badge">Sesión Google OAuth · Hoja Aislada</span>
-        <h2>¿Qué hacemos hoy en tu Google Sheet?</h2>
-        <p>
-          Tus peticiones viajan con tu cuenta autenticada y el ID de tu hoja activa (<strong>${escapeHtml(authSession.sheet?.title || "Google Sheet")}</strong>). Puedes escribir, adjuntar o pegar imágenes, elegir IA y ajustar el esfuerzo.
-        </p>
+        <span class="welcome-badge">Asistente General · Google Sheets Bajo Demanda</span>
+        <h2>¿En qué te ayudo hoy?</h2>
+        <p>${sheetStatusText}</p>
         <div class="quick-prompts">
+          <button class="quick-btn" type="button" data-prompt="Explícame esto en 2 líneas">Respuesta rápida</button>
           <button class="quick-btn" type="button" data-prompt="Resume las filas actuales de mi hoja">Resume mi hoja</button>
-          <button class="quick-btn" type="button" data-prompt="Agrega un registro de prueba con la fecha de hoy">Agregar registro</button>
-          <button class="quick-btn" type="button" data-prompt="Crea una pestaña llamada Notas">Crear pestaña</button>
+          <button class="quick-btn" type="button" data-prompt="Ayúdame a organizar mis ideas de hoy">Organizar ideas</button>
         </div>
       `;
 
@@ -1799,17 +1845,7 @@
 
       if ((!text && !imageToSend) || isSending) return;
 
-      if (!hasValidToken() || !authSession.user?.email) {
-        syncAccessGate();
-        showAuthFeedback("Tu sesión de Google expiró o no está activa. Inicia sesión de nuevo.", "err");
-        return;
-      }
-
-      if (!authSession.sheet?.spreadsheetId) {
-        alert("Primero selecciona o crea una hoja de Google Sheets.");
-        return;
-      }
-
+      const sheetActive = Boolean(hasValidToken() && authSession.user?.email && authSession.sheet?.spreadsheetId);
       const displayText = text || "Analiza esta imagen";
       const session = getActiveSession();
 
@@ -1847,29 +1883,34 @@
         mensaje: displayText,
         esfuerzo: responseEffort,
         modelo_ia: selectedModel,
+        sheetsConectado: sheetActive,
         imagen: imageToSend ? {
           mimeType: imageToSend.mimeType,
           base64: imageToSend.base64
         } : null,
         sessionId: session.id,
-        googleAuth: {
+        googleAuth: sheetActive ? {
           accessToken: authSession.accessToken,
           expiresAt: authSession.expiresAt,
           user: authSession.user
-        },
-        sheet: {
+        } : null,
+        sheet: sheetActive ? {
           spreadsheetId: authSession.sheet.spreadsheetId,
           title: authSession.sheet.title
-        }
+        } : null
       };
+
+      const headers = {
+        "Content-Type": "application/json"
+      };
+      if (sheetActive) {
+        headers.Authorization = `Bearer ${authSession.accessToken}`;
+      }
 
       try {
         const response = await fetch(WEBHOOK_URL, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${authSession.accessToken}`
-          },
+          headers,
           body: JSON.stringify(payload)
         });
 
@@ -1953,10 +1994,17 @@
       }
     }
 
+    toggleSheetsBtn.addEventListener("click", openSheetsModal);
+    sidebarConnectSheetBtn.addEventListener("click", openSheetsModal);
+    closeAuthModalBtn.addEventListener("click", closeSheetsModal);
+    authGateEl.addEventListener("click", (e) => {
+      if (e.target === authGateEl) closeSheetsModal();
+    });
+
     tabNewSheetBtn.addEventListener("click", () => setSheetMode("new"));
     tabExistingSheetBtn.addEventListener("click", () => setSheetMode("existing"));
     googleSigninBtn.addEventListener("click", startGoogleAuth);
-    logoutBtn.addEventListener("click", logout);
+    logoutBtn.addEventListener("click", disconnectGoogleSheets);
 
     attachImageBtnEl.addEventListener("click", () => {
       if (!isSending) {
@@ -1998,7 +2046,8 @@
 
     sidebarCreateSheetBtn.addEventListener("click", async () => {
       if (!hasValidToken()) {
-        syncAccessGate();
+        setSheetMode("new");
+        openSheetsModal();
         return;
       }
       const title = prompt("Nombre para la nueva hoja de Google Sheets:", "Control IA - Nueva Hoja");
@@ -2012,25 +2061,6 @@
       } catch (err) {
         connectionStatusEl.textContent = "Error";
         alert("No se pudo crear la hoja: " + err.message);
-      }
-    });
-
-    sidebarChangeSheetBtn.addEventListener("click", async () => {
-      if (!hasValidToken()) {
-        syncAccessGate();
-        return;
-      }
-      const raw = prompt("Pega la URL o ID de la hoja de Google Sheets:", authSession.sheet?.spreadsheetId || "");
-      if (!raw) return;
-      try {
-        connectionStatusEl.textContent = "Verificando hoja...";
-        const verified = await verifyExistingGoogleSheet(authSession.accessToken, raw);
-        saveSheetPreference(verified);
-        connectionStatusEl.textContent = "Listo";
-        renderMessages();
-      } catch (err) {
-        connectionStatusEl.textContent = "Error";
-        alert("No se pudo vincular la hoja: " + err.message);
       }
     });
 
@@ -2085,7 +2115,8 @@
 
     applyInitialSidebarLayout();
     setEffortMode("normal");
-    syncAccessGate();
+    syncSheetsUI();
+    renderAll();
     window.addEventListener("load", () => {
       initGoogleTokenClient();
     });
